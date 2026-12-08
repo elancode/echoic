@@ -88,7 +88,8 @@
 - [ ] **T69** · Library: stack the sidebar above content below ~860pt (currently a min window width) · **S**
 - [x] **T70** · Name speakers from Zoom: read participant names + mute state from Zoom's meeting window (Accessibility API), match unmuted-while-talking against diarization, pass the participant list to the summary · **M** · blocked-by: T53
 - [ ] **T71** · Zoom names for meetings resumed after a crash: persist the participant timeline so `PostProcessingService` can use it · **S** · blocked-by: T70
-- [ ] **T72** · Zoom names when most people stay unmuted: use Speaker view's active-speaker tile (unverified in Zoom 7.2.5's accessibility tree) as a stronger signal · **S** · blocked-by: T70
+- [x] **T72** · Zoom names from Speaker view: the large tile names the active speaker (verified in Zoom 7.2.5); used before mute-state matching · **S** · blocked-by: T70
+- [ ] **T73** · Active-speaker signal outside Speaker view: check whether Zoom's Participants panel exposes who is talking · **S** · blocked-by: T72
 
 ---
 
@@ -145,3 +146,4 @@
 - [x] **T62** · Make TranscriptionService thread-safe (lock-protected state, per-run loop IDs, no unload mid-inference) · completed 2026-11-24
 - [x] **T65** · "Ink and signal" redesign: design system, Library, popover, Settings > Audio (per echoic-design-handover.md) · completed 2026-11-25
 - [x] **T70** · Speaker names from Zoom participants (Accessibility, mute-state matching) · completed 2026-12-08
+- [x] **T72** · Speaker names from Zoom Speaker view's active-speaker tile · completed 2026-12-08

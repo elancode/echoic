@@ -43,4 +43,15 @@ final class ParticipantTimelineTests: XCTestCase {
         XCTAssertNil(timeline.state(of: "Ana", at: 500))
         XCTAssertNil(timeline.state(of: "Ana", at: 30_000))
     }
+
+    func test_append_differentActiveSpeaker_keepsSeparateSnapshots() {
+        var timeline = ParticipantTimeline()
+        let people = [CallParticipant(name: "Ana", audio: .unmuted), CallParticipant(name: "Ben", audio: .unmuted)]
+        timeline.append(CallParticipantSnapshot(offsetMs: 0, participants: people, selfUnmuted: nil, isComplete: true, activeSpeaker: "Ana"))
+        timeline.append(CallParticipantSnapshot(offsetMs: 1_000, participants: people, selfUnmuted: nil, isComplete: true, activeSpeaker: "Ben"))
+
+        XCTAssertEqual(timeline.snapshots.count, 2)
+        XCTAssertEqual(timeline.snapshot(at: 500)?.activeSpeaker, "Ana")
+        XCTAssertEqual(timeline.snapshot(at: 1_500)?.activeSpeaker, "Ben")
+    }
 }

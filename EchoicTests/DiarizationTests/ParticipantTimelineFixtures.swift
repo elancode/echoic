@@ -6,6 +6,7 @@ func makeTimeline(
     durationMs: Int64,
     isComplete: Bool = true,
     selfUnmuted: ((Int64) -> Bool?)? = nil,
+    activeSpeaker: ((Int64) -> String?)? = nil,
     unmuted: (Int64) -> Set<String>
 ) -> ParticipantTimeline {
     var timeline = ParticipantTimeline()
@@ -15,7 +16,8 @@ func makeTimeline(
             offsetMs: offset,
             participants: names.map { CallParticipant(name: $0, audio: open.contains($0) ? .unmuted : .muted) },
             selfUnmuted: selfUnmuted?(offset),
-            isComplete: isComplete
+            isComplete: isComplete,
+            activeSpeaker: activeSpeaker?(offset)
         ))
     }
     return timeline

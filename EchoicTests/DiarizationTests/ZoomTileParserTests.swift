@@ -43,4 +43,40 @@ final class ZoomTileParserTests: XCTestCase {
         XCTAssertTrue(ZoomTileParser.isPageControl("Previous page. Currently on page 2, there are 2 pages in total"))
         XCTAssertFalse(ZoomTileParser.isPageControl("Leave"))
     }
+
+    func test_parse_speakerViewMainTile_returnsParticipant() {
+        // Speaker view's large tile omits the video state.
+        let participant = ZoomTileParser.parse("Kameshwari Mudgala, Computer audio unmuted")
+        XCTAssertEqual(participant, CallParticipant(name: "Kameshwari Mudgala", audio: .unmuted))
+    }
+
+    func test_isSpeakerView_viewOptionsButton_detectsLayout() {
+        XCTAssertTrue(ZoomTileParser.isSpeakerView(viewOptionsDescription: "View options, Speaker"))
+        XCTAssertFalse(ZoomTileParser.isSpeakerView(viewOptionsDescription: "View options, Dynamic gallery"))
+        XCTAssertFalse(ZoomTileParser.isSpeakerView(viewOptionsDescription: "Leave"))
+    }
+
+    func test_participantCount_participantsButton_returnsCount() {
+        XCTAssertEqual(ZoomTileParser.participantCount(participantsButtonDescription: "Open participants panel, closed, 29 participants"), 29)
+        XCTAssertEqual(ZoomTileParser.participantCount(participantsButtonDescription: "Close participants panel, open, 1 participant"), 1)
+        XCTAssertNil(ZoomTileParser.participantCount(participantsButtonDescription: "Participants options"))
+    }
+
+    func test_activeSpeaker_speakerViewTiles_returnsLargeTileName() {
+        let tiles = [
+            ZoomTileParser.Tile(participant: CallParticipant(name: "Kam", audio: .unmuted), area: 931 * 523),
+            ZoomTileParser.Tile(participant: CallParticipant(name: "Matt", audio: .muted), area: 160 * 90),
+            ZoomTileParser.Tile(participant: CallParticipant(name: "Kam", audio: .unmuted), area: 160 * 90),
+        ]
+        XCTAssertEqual(ZoomTileParser.activeSpeaker(in: tiles, isSpeakerView: true), "Kam")
+    }
+
+    func test_activeSpeaker_galleryOrSimilarSizes_returnsNil() {
+        let tiles = [
+            ZoomTileParser.Tile(participant: CallParticipant(name: "Ana", audio: .unmuted), area: 336 * 189),
+            ZoomTileParser.Tile(participant: CallParticipant(name: "Ben", audio: .muted), area: 222 * 174),
+        ]
+        XCTAssertNil(ZoomTileParser.activeSpeaker(in: tiles, isSpeakerView: true))
+        XCTAssertNil(ZoomTileParser.activeSpeaker(in: [tiles[0]], isSpeakerView: false))
+    }
 }

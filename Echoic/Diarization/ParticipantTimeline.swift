@@ -16,21 +16,31 @@ struct CallParticipantSnapshot: Equatable, Sendable {
     let participants: [CallParticipant]
     /// The local user's own mute state (from the call app's mute button), if known.
     let selfUnmuted: Bool?
-    /// False when the call app pages its tiles, so some participants were not visible.
+    /// False when some participants were not visible (paged gallery, Speaker view thumbnails).
     let isComplete: Bool
+    /// Who the call app showed as currently speaking (Zoom's Speaker view), if anyone.
+    let activeSpeaker: String?
     /// Last time this exact state was observed. Identical consecutive snapshots are merged.
     var lastSeenMs: Int64
 
-    init(offsetMs: Int64, participants: [CallParticipant], selfUnmuted: Bool?, isComplete: Bool) {
+    init(
+        offsetMs: Int64,
+        participants: [CallParticipant],
+        selfUnmuted: Bool?,
+        isComplete: Bool,
+        activeSpeaker: String? = nil
+    ) {
         self.offsetMs = offsetMs
         self.participants = participants
         self.selfUnmuted = selfUnmuted
         self.isComplete = isComplete
+        self.activeSpeaker = activeSpeaker
         self.lastSeenMs = offsetMs
     }
 
     fileprivate func hasSameState(as other: CallParticipantSnapshot) -> Bool {
-        participants == other.participants && selfUnmuted == other.selfUnmuted && isComplete == other.isComplete
+        participants == other.participants && selfUnmuted == other.selfUnmuted
+            && isComplete == other.isComplete && activeSpeaker == other.activeSpeaker
     }
 }
 

@@ -89,4 +89,41 @@ final class SpeakerNameMatcherTests: XCTestCase {
 
         XCTAssertLessThanOrEqual(names.values.filter { $0 == "Ana" }.count, 1)
     }
+
+    func test_match_speakerViewShowsSpeaker_namesSpeakersEvenWhenEveryoneUnmuted() {
+        // Everyone stays unmuted, so mute state can't tell them apart, but Speaker view can.
+        let timeline = makeTimeline(
+            names: ["Ana", "Ben", "Cy"],
+            durationMs: 40_000,
+            isComplete: false,
+            activeSpeaker: { t in t < 21_000 ? "Ana" : "Ben" } // Zoom switches about a second late
+        ) { _ in ["Ana", "Ben", "Cy"] }
+
+        XCTAssertEqual(SpeakerNameMatcher.match(timeline: timeline, speakerSegments: twoTurns),
+                       ["speaker_0": "Ana", "speaker_1": "Ben"])
+    }
+
+    func test_match_speakerViewSplitBetweenNames_fallsBackToMuteState() {
+        // Speaker view flips between Ana and Cy during speaker_0, so it doesn't decide; mute state does.
+        let timeline = makeTimeline(
+            names: ["Ana", "Ben", "Cy"],
+            durationMs: 40_000,
+            activeSpeaker: { t in t < 20_000 ? ((t / 1000) % 2 == 0 ? "Ana" : "Cy") : nil }
+        ) { t in t < 20_000 ? ["Ana"] : ["Ben"] }
+
+        XCTAssertEqual(SpeakerNameMatcher.match(timeline: timeline, speakerSegments: twoTurns),
+                       ["speaker_0": "Ana", "speaker_1": "Ben"])
+    }
+
+    func test_match_speakerViewAndMuteStateDisagree_prefersSpeakerView() {
+        // Zoom shows Ben speaking during speaker_0 while only Ana is unmuted (e.g. Ana is a room with Ben in it).
+        let timeline = makeTimeline(
+            names: ["Ana", "Ben"],
+            durationMs: 20_000,
+            activeSpeaker: { _ in "Ben" }
+        ) { _ in ["Ana"] }
+        let segments = [Segment(startMs: 0, endMs: 20_000, speakerId: "speaker_0")]
+
+        XCTAssertEqual(SpeakerNameMatcher.match(timeline: timeline, speakerSegments: segments), ["speaker_0": "Ben"])
+    }
 }
