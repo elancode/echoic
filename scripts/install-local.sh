@@ -34,7 +34,7 @@ if ! security find-identity -v -p codesigning | grep -q "\"$IDENTITY"; then
 fi
 if ! xcodebuild -scheme Echoic -configuration Release -derivedDataPath "$BUILD" \
     -skipPackagePluginValidation \
-    CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="$IDENTITY" \
+    CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="$IDENTITY" DEVELOPMENT_TEAM=HN2BGT46R6 \
     build >"$BUILD.log" 2>&1; then
   grep -E "error:" "$BUILD.log" | head -20 >&2
   echo "Build failed; full log: $BUILD.log" >&2
