@@ -21,6 +21,7 @@ if [ -f "$DATA/echoic.db" ]; then
 fi
 
 cd "$ROOT"
+mkdir -p "$ROOT/build"
 xcodegen generate >/dev/null
 echo "Building…"
 # Sign like the published releases (Developer ID). macOS ties permissions such as
