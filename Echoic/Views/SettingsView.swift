@@ -402,6 +402,7 @@ struct AudioSettingsTab: View {
     @State private var selectedDevice: AudioDeviceID?
     @State private var screenCaptureGranted = false
     @State private var microphoneStatus = AVCaptureDevice.authorizationStatus(for: .audio)
+    @State private var accessibilityGranted = ZoomParticipantObserver.hasPermission
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -418,6 +419,16 @@ struct AudioSettingsTab: View {
                     status: PermissionRow.Status(microphoneStatus),
                     explanation: nil,
                     settingsPane: "Privacy_Microphone"
+                )
+                Rectangle().fill(Theme.hairline).frame(height: 1)
+                PermissionRow(
+                    title: "Zoom participant names",
+                    status: accessibilityGranted ? .granted : .optionalOff,
+                    explanation: accessibilityGranted ? nil
+                        : "Optional. macOS lists this under Accessibility. Echoic reads only the names and mute "
+                        + "status in Zoom's meeting window, to put names on speakers.",
+                    settingsPane: "Privacy_Accessibility",
+                    onOpen: ZoomParticipantObserver.requestPermission
                 )
             }
             SettingsSection(title: "Your voice") {
@@ -456,13 +467,14 @@ struct AudioSettingsTab: View {
         // so a false result is shown as "not confirmed" rather than "denied".
         screenCaptureGranted = CGPreflightScreenCaptureAccess()
         microphoneStatus = AVCaptureDevice.authorizationStatus(for: .audio)
+        accessibilityGranted = ZoomParticipantObserver.hasPermission
     }
 }
 
 /// A permission with its current state and a way to change it.
 private struct PermissionRow: View {
     enum Status {
-        case granted, denied, notAsked, unconfirmed
+        case granted, denied, notAsked, unconfirmed, optionalOff
 
         init(_ status: AVAuthorizationStatus) {
             switch status {
@@ -478,6 +490,7 @@ private struct PermissionRow: View {
             case .denied: return "Not allowed"
             case .notAsked: return "Asked on first recording"
             case .unconfirmed: return "Not confirmed"
+            case .optionalOff: return "Off"
             }
         }
     }
@@ -486,6 +499,8 @@ private struct PermissionRow: View {
     let status: Status
     let explanation: String?
     let settingsPane: String
+    /// Runs before System Settings opens, e.g. to add Echoic to the permission's list.
+    var onOpen: (() -> Void)?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -497,6 +512,7 @@ private struct PermissionRow: View {
             if let explanation { Caption(explanation) }
             if status != .granted || explanation != nil {
                 Button("Open System Settings") {
+                    onOpen?()
                     if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(settingsPane)") {
                         NSWorkspace.shared.open(url)
                     }

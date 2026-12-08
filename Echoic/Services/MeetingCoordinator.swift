@@ -41,6 +41,7 @@ final class MeetingCoordinator: ObservableObject {
     private let transcriptionService = TranscriptionService()
     private let diarizationService = DiarizationService()
     private let localSpeakerIdentifier = LocalSpeakerIdentifier()
+    private let zoomParticipantObserver = ZoomParticipantObserver()
     private var transcriptionStore: TranscriptionStore?
     private var liveInsightsEngine: LiveInsightsEngine?
     private var modelLoadTask: Task<Void, Error>?
@@ -153,6 +154,9 @@ final class MeetingCoordinator: ObservableObject {
             currentMeeting = meeting
             state = .recording
 
+            // Names and mute state from Zoom, used to name speakers after the meeting.
+            zoomParticipantObserver.start(recordingStartedAtMs: meeting.startedAt)
+
             // Set up transcription store
             transcriptionStore = TranscriptionStore(databaseWriter: db)
             transcriptionStore?.resetCache()
@@ -214,6 +218,7 @@ final class MeetingCoordinator: ObservableObject {
         } catch {
             // Clean up any capture services that may have started before the error
             stopLiveInsights()
+            _ = await zoomParticipantObserver.stop()
             transcriptionService.stopTranscription()
             if micCaptureService.isCapturing {
                 micCaptureService.stopCaptureSync()
@@ -238,6 +243,8 @@ final class MeetingCoordinator: ObservableObject {
 
         // No more live updates once the meeting ends; the final summary takes over.
         stopLiveInsights()
+
+        let callParticipants = await zoomParticipantObserver.stop()
 
         do {
             // Stop transcription
@@ -317,6 +324,15 @@ final class MeetingCoordinator: ObservableObject {
                                 )
                             }
                         }
+
+                        // Name speakers from who was unmuted in Zoom while they talked.
+                        let callNames = SpeakerNameMatcher.match(timeline: callParticipants, speakerSegments: speakerSegments)
+                        if !callNames.isEmpty {
+                            try await db.write { dbConn in
+                                try SpeakerNaming.apply(names: callNames, meetingId: meeting.id, db: dbConn)
+                            }
+                            logger.info("Named \(callNames.count) speaker(s) from Zoom participants")
+                        }
                     }
                 } catch {
                     logger.error("Diarization failed (non-fatal): \(error)")
@@ -328,7 +344,10 @@ final class MeetingCoordinator: ObservableObject {
             do {
                 if let db = databaseWriter {
                     let summarizer = SummarizationService(databaseWriter: db)
-                    try await summarizer.summarize(meetingId: meeting.id)
+                    try await summarizer.summarize(
+                        meetingId: meeting.id,
+                        participants: callParticipants.remoteParticipantNames
+                    )
                     summarizationSucceeded = true
                 }
             } catch {
