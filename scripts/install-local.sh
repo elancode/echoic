@@ -59,6 +59,8 @@ fi
 
 if [ -d "$APP" ]; then mv "$APP" "$HOME/.Trash/Echoic $(date +%Y%m%d-%H%M%S).app"; fi
 ditto "$BUILT" "$APP"
+# Leave no second runnable copy behind.
+rm -rf "$BUILT"
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$APP"
 open -a "$APP"
 echo "Installed and launched Echoic $VERSION from $APP"
