@@ -128,15 +128,18 @@ private struct ReadyPopover: View {
 
     private var statusText: String {
         switch coordinator.state {
-        case .processing: return "Summarizing"
+        case .processing: return "Saving"
         case .error: return "Needs attention"
-        default: return "Ready"
+        default: return coordinator.backgroundMeetingIds.isEmpty ? "Ready" : "Summarizing"
         }
     }
 
     private var startCaption: String {
-        if coordinator.state == .processing { return "Summarizing the last meeting. You can record again when it's done." }
+        if coordinator.state == .processing { return "Saving the recording…" }
         if !meetingAudio && !microphone { return "Choose at least one source to start recording." }
+        if !coordinator.backgroundMeetingIds.isEmpty {
+            return "Summarizing the last meeting in the background. You can record a new one now."
+        }
         return "Audio stays on this Mac. Only the transcript text is sent for the summary."
     }
 }

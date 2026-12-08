@@ -17,6 +17,8 @@ final class MeetingCoordinator: ObservableObject {
     @Published var currentMeeting: Meeting?
     @Published var liveSegments: [TranscriptSegment] = []
     @Published var errorMessage: String?
+    /// Meetings whose diarization and summary are still running in the background.
+    @Published private(set) var backgroundMeetingIds: Set<String> = []
     @Published var recordingMode: RecordingMode = .systemAudio
     /// Bookmarks added during the current recording, as offsets (ms) from the start.
     @Published var bookmarks: [Int64] = []
@@ -39,9 +41,9 @@ final class MeetingCoordinator: ObservableObject {
     private lazy var audioCaptureService = AudioCaptureService()
     private let micCaptureService = MicrophoneCaptureService()
     private let transcriptionService = TranscriptionService()
-    private let diarizationService = DiarizationService()
-    private let localSpeakerIdentifier = LocalSpeakerIdentifier()
     private let zoomParticipantObserver = ZoomParticipantObserver()
+    /// One queue for all meetings, so only one is diarized and summarized at a time.
+    private var postProcessorInstance: MeetingPostProcessor?
     private var transcriptionStore: TranscriptionStore?
     private var liveInsightsEngine: LiveInsightsEngine?
     private var modelLoadTask: Task<Void, Error>?
@@ -235,7 +237,8 @@ final class MeetingCoordinator: ObservableObject {
         }
     }
 
-    /// Stops the current recording and begins post-processing.
+    /// Stops the current recording and queues its post-processing in the background.
+    /// Returns to idle as soon as the audio is saved, so a new meeting can start right away.
     func stopRecording() async {
         guard state == .recording, let meeting = currentMeeting else { return }
 
@@ -275,7 +278,8 @@ final class MeetingCoordinator: ObservableObject {
                 }
             }
 
-            // Intel fallback: batch transcription
+            // Intel fallback: batch transcription. It needs the shared transcription model,
+            // so it runs before the next recording can start.
             if IntelFallback.isIntelMac {
                 let audioURL = try AudioFileManager.finalAudioURL(meetingId: meeting.id)
                 if transcriptionService.active == false {
@@ -292,78 +296,25 @@ final class MeetingCoordinator: ObservableObject {
                 }
             }
 
-            // Run diarization (non-fatal — transcript still works without speaker IDs)
-            let audioURL = try AudioFileManager.finalAudioURL(meetingId: meeting.id)
-            let audioExists = FileManager.default.fileExists(atPath: audioURL.path)
-            logger.info("Diarization: audio at \(audioURL.path), exists=\(audioExists)")
-            if audioExists {
-                do {
-                    logger.info("Starting diarization...")
-                    let speakerSegments = try await diarizationService.diarize(audioURL: audioURL)
-                    logger.info("Diarization complete: \(speakerSegments.count) segments")
-
-                    if let db = databaseWriter {
-                        try SpeakerMerge.merge(
-                            meetingId: meeting.id,
-                            speakerSegments: speakerSegments,
-                            databaseWriter: db
-                        )
-
-                        // Local speaker identification by voice matching — only needed
-                        // when the mic wasn't already transcribed as its own track.
-                        if enableMicrophone && !micTranscribedSeparately {
-                            if let matchedSpeaker = try await localSpeakerIdentifier.identify(
-                                micBuffer: micCaptureService.micBuffer,
-                                speakerSegments: speakerSegments,
-                                audioURL: audioURL
-                            ) {
-                                try localSpeakerIdentifier.relabel(
-                                    speakerId: matchedSpeaker,
-                                    meetingId: meeting.id,
-                                    databaseWriter: db
-                                )
-                            }
-                        }
-
-                        // Name speakers from who was unmuted in Zoom while they talked.
-                        let callNames = SpeakerNameMatcher.match(timeline: callParticipants, speakerSegments: speakerSegments)
-                        if !callNames.isEmpty {
-                            try await db.write { dbConn in
-                                try SpeakerNaming.apply(names: callNames, meetingId: meeting.id, db: dbConn)
-                            }
-                            logger.info("Named \(callNames.count) speaker(s) from Zoom participants")
-                        }
-                    }
-                } catch {
-                    logger.error("Diarization failed (non-fatal): \(error)")
-                }
-            }
-
-            // Run summarization (non-fatal — meeting still saved without summary)
-            var summarizationSucceeded = false
-            do {
-                if let db = databaseWriter {
-                    let summarizer = SummarizationService(databaseWriter: db)
-                    try await summarizer.summarize(
-                        meetingId: meeting.id,
-                        participants: callParticipants.remoteParticipantNames
-                    )
-                    summarizationSucceeded = true
-                }
-            } catch {
-                logger.error("Summarization failed (non-fatal): \(error.localizedDescription)")
-            }
-
-            // Delete audio files — we only keep the transcript
-            try? AudioFileManager.deleteMeetingFiles(meetingId: meeting.id)
-
-            // Mark meeting as ready; only mark processed if summarization succeeded
-            try await databaseWriter?.write { db in
-                if var m = try Meeting.fetchOne(db, key: meeting.id) {
-                    m.audioPath = nil
-                    m.status = .ready
-                    m.processed = summarizationSucceeded
-                    try m.update(db)
+            // Voice matching for "You" is only needed when the mic wasn't its own track.
+            // Copy the samples now: the next recording reuses the mic buffer.
+            let localVoiceSamples = enableMicrophone && !micTranscribedSeparately
+                ? micCaptureService.micBuffer.peek()
+                : nil
+            if let db = databaseWriter {
+                let processor = postProcessorInstance ?? MeetingPostProcessor.live(databaseWriter: db)
+                postProcessorInstance = processor
+                let job = MeetingPostProcessor.Job(
+                    meetingId: meeting.id,
+                    callParticipants: callParticipants,
+                    localVoiceSamples: localVoiceSamples,
+                    // The user's own voice never plays through system audio.
+                    audioHasOnlyRemoteVoices: recordingMode == .systemAudio
+                )
+                backgroundMeetingIds.insert(meeting.id)
+                Task { [weak self] in
+                    await processor.process(job)
+                    self?.backgroundMeetingIds.remove(meeting.id)
                 }
             }
 
