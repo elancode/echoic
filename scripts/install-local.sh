@@ -23,7 +23,18 @@ fi
 cd "$ROOT"
 xcodegen generate >/dev/null
 echo "Building…"
-if ! xcodebuild -scheme Echoic -configuration Release -derivedDataPath "$BUILD" build >"$BUILD.log" 2>&1; then
+# Sign like the published releases (Developer ID). macOS ties permissions such as
+# Screen Recording and Accessibility to the signing certificate, so a local build
+# signed any other way loses them, and switching back to a release loses them again.
+IDENTITY="Developer ID Application"
+if ! security find-identity -v -p codesigning | grep -q "\"$IDENTITY"; then
+  echo "No \"$IDENTITY\" certificate in the keychain; not installing a build macOS would treat as a different app." >&2
+  exit 1
+fi
+if ! xcodebuild -scheme Echoic -configuration Release -derivedDataPath "$BUILD" \
+    -skipPackagePluginValidation \
+    CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="$IDENTITY" \
+    build >"$BUILD.log" 2>&1; then
   grep -E "error:" "$BUILD.log" | head -20 >&2
   echo "Build failed; full log: $BUILD.log" >&2
   exit 1
@@ -32,7 +43,11 @@ fi
 BUILT="$BUILD/Build/Products/Release/Echoic.app"
 VERSION="$(git describe --tags --dirty 2>/dev/null | sed 's/^v//')"
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" "$BUILT/Contents/Info.plist"
-codesign --force --deep --sign "Apple Development" "$BUILT" >/dev/null 2>&1 || codesign --force --deep --sign - "$BUILT"
+# Editing Info.plist invalidates the app's signature; re-sign the app bundle itself
+# (nested frameworks keep the signatures xcodebuild gave them).
+codesign --force --sign "$IDENTITY" --options runtime --timestamp=none \
+  --entitlements "$ROOT/Echoic/Resources/Echoic.entitlements" "$BUILT"
+codesign --verify --deep --strict "$BUILT"
 
 osascript -e 'tell application id "com.echoic.app" to quit' >/dev/null 2>&1 || true
 for _ in $(seq 1 15); do pgrep -f "Echoic.app/Contents/MacOS/Echoic$" >/dev/null || break; sleep 1; done
