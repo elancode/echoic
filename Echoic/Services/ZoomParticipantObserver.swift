@@ -60,9 +60,20 @@ final class ZoomParticipantObserver {
         AXUIElementSetMessagingTimeout(application, messagingTimeoutSeconds)
 
         let windows: [AXUIElement] = value(of: kAXWindowsAttribute, in: application) ?? []
+        // "Talking: <Name>" appears in Speaker view and in the floating window during screen share.
+        let talking = windows.lazy.compactMap { talkingName(in: $0, depth: 0) }.first
         guard let window = windows.first(where: {
             value(of: kAXIdentifierAttribute, in: $0) == meetingWindowIdentifier
-        }) else { return nil }
+        }) else {
+            guard let talking else { return nil }
+            return CallParticipantSnapshot(
+                offsetMs: offsetMs,
+                participants: [CallParticipant(name: talking, audio: .unmuted)],
+                selfUnmuted: nil,
+                isComplete: false,
+                activeSpeaker: talking
+            )
+        }
 
         var tiles: [ZoomTileParser.Tile] = []
         var selfUnmuted: Bool?
@@ -104,8 +115,20 @@ final class ZoomParticipantObserver {
             participants: participants,
             selfUnmuted: selfUnmuted,
             isComplete: everyoneVisible,
-            activeSpeaker: ZoomTileParser.activeSpeaker(in: tiles, isSpeakerView: isSpeakerView)
+            activeSpeaker: talking ?? ZoomTileParser.activeSpeaker(in: tiles, isSpeakerView: isSpeakerView)
         )
+    }
+
+    /// Finds a "Talking: <Name>" label in a window's subtree.
+    private static func talkingName(in element: AXUIElement, depth: Int) -> String? {
+        if value(of: kAXRoleAttribute, in: element) == kAXStaticTextRole,
+           let text: String = value(of: kAXValueAttribute, in: element),
+           let name = ZoomTileParser.talkingName(text) {
+            return name
+        }
+        guard depth < 6 else { return nil }
+        let children: [AXUIElement] = value(of: kAXChildrenAttribute, in: element) ?? []
+        return children.lazy.compactMap { talkingName(in: $0, depth: depth + 1) }.first
     }
 
     private static func area(of element: AXUIElement) -> Double {

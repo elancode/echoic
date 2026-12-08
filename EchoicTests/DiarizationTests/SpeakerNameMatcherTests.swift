@@ -126,4 +126,27 @@ final class SpeakerNameMatcherTests: XCTestCase {
 
         XCTAssertEqual(SpeakerNameMatcher.match(timeline: timeline, speakerSegments: segments), ["speaker_0": "Ben"])
     }
+
+    func test_match_oneOnOneCallWithRemoteOnlyAudio_namesEveryRemoteSpeakerAfterTheOtherPerson() {
+        // Two people; "Me" is identified from the mute button, so Ana is the only remote person.
+        // Ana stays unmuted while Me unmutes too, which mute matching alone couldn't separate.
+        let timeline = makeTimeline(names: ["Me", "Ana"], durationMs: 40_000, selfUnmuted: { t in t < 10_000 }) { t in
+            t < 10_000 ? ["Me", "Ana"] : ["Ana"]
+        }
+
+        let names = SpeakerNameMatcher.match(timeline: timeline, speakerSegments: twoTurns, audioHasOnlyRemoteVoices: true)
+
+        XCTAssertEqual(names, ["speaker_0": "Ana", "speaker_1": "Ana"])
+    }
+
+    func test_match_oneOnOneCallWithMicInAudio_doesNotNameEveryone() {
+        // In microphone recordings the user's own voice is in the audio, so not every speaker is Ana.
+        let timeline = makeTimeline(names: ["Me", "Ana"], durationMs: 40_000, selfUnmuted: { t in t < 10_000 }) { t in
+            t < 10_000 ? ["Me", "Ana"] : ["Ana"]
+        }
+
+        let names = SpeakerNameMatcher.match(timeline: timeline, speakerSegments: twoTurns, audioHasOnlyRemoteVoices: false)
+
+        XCTAssertLessThanOrEqual(names.values.filter { $0 == "Ana" }.count, 1)
+    }
 }

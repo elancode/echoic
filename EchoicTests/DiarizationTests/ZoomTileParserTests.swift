@@ -79,4 +79,10 @@ final class ZoomTileParserTests: XCTestCase {
         XCTAssertNil(ZoomTileParser.activeSpeaker(in: tiles, isSpeakerView: true))
         XCTAssertNil(ZoomTileParser.activeSpeaker(in: [tiles[0]], isSpeakerView: false))
     }
+
+    func test_talkingName_talkingLabel_returnsName() {
+        XCTAssertEqual(ZoomTileParser.talkingName("Talking: Ana Ruiz"), "Ana Ruiz")
+        XCTAssertNil(ZoomTileParser.talkingName("Talking: "))
+        XCTAssertNil(ZoomTileParser.talkingName("Ana Ruiz"))
+    }
 }

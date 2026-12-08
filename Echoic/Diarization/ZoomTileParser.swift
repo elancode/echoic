@@ -59,6 +59,14 @@ enum ZoomTileParser {
         return largest.area >= runnerUp.area * activeSpeakerAreaRatio ? largest.participant.name : nil
     }
 
+    /// The name in a "Talking: <Name>" label (Speaker view, floating video window during screen share).
+    static func talkingName(_ text: String) -> String? {
+        let prefix = "Talking: "
+        guard text.hasPrefix(prefix) else { return nil }
+        let name = text.dropFirst(prefix.count).trimmingCharacters(in: .whitespaces)
+        return name.isEmpty ? nil : name
+    }
+
     private static func audioState(_ part: String) -> CallParticipant.Audio? {
         if part == "No audio connected" { return .disconnected }
         if part.hasSuffix(" audio unmuted") { return .unmuted }

@@ -24,12 +24,22 @@ enum SpeakerNameMatcher {
     private static let stepMs: Int64 = 250
 
     /// Returns names keyed by diarization speaker ID. Speakers that can't be named confidently are left out.
+    /// - Parameter audioHasOnlyRemoteVoices: True when the diarized audio can't contain the local user
+    ///   (system audio, where the user's own voice never plays), so in a 1:1 call every speaker is the other person.
     static func match(
         timeline: ParticipantTimeline,
-        speakerSegments: [DiarizationService.DiarizationSegment]
+        speakerSegments: [DiarizationService.DiarizationSegment],
+        audioHasOnlyRemoteVoices: Bool = false
     ) -> [String: String] {
         guard !timeline.isEmpty else { return [:] }
         let names = timeline.remoteParticipantNames
+
+        // 1:1 call: the only other person is everyone heard in remote-only audio.
+        if audioHasOnlyRemoteVoices, timeline.isComplete, timeline.localUserName != nil,
+           names.count == 1, let other = names.first {
+            let speakers = Set(speakerSegments.map(\.speakerId)).subtracting([TranscriptSegment.localSpeakerId])
+            return Dictionary(uniqueKeysWithValues: speakers.map { ($0, other) })
+        }
         guard !names.isEmpty else { return [:] }
 
         // Per speaker: total speech, observed speech, and unmuted time per name.
