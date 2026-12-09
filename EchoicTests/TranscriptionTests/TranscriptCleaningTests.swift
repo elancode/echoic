@@ -37,4 +37,14 @@ final class TranscriptCleaningTests: XCTestCase {
         let cleaned = TranscriptionService.cleanTranscriptText(input)
         XCTAssertEqual(cleaned, "hello world")
     }
+
+    func test_cleanTranscriptText_punctuationOnly_returnsEmpty() {
+        XCTAssertEqual(TranscriptionService.cleanTranscriptText("."), "")
+        XCTAssertEqual(TranscriptionService.cleanTranscriptText(" ... "), "")
+        XCTAssertEqual(TranscriptionService.cleanTranscriptText("- !"), "")
+    }
+
+    func test_cleanTranscriptText_shortWordWithPunctuation_isKept() {
+        XCTAssertEqual(TranscriptionService.cleanTranscriptText("No."), "No.")
+    }
 }

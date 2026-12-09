@@ -34,6 +34,41 @@ final class TranscriptionServiceTests: XCTestCase {
         }
     }
 
+    func test_isSilent_measuredSystemAudioSilence_returnsTrue() {
+        // Silent stretches of a real Zoom call peaked at ~0.0001–0.001 RMS.
+        let samples = (0..<160_000).map { _ in Float.random(in: -0.0015...0.0015) }
+        XCTAssertTrue(TranscriptionService.isSilent(samples, threshold: TranscriptionService.systemAudioSilenceThreshold))
+    }
+
+    func test_isSilent_quietSpeechInSystemAudio_returnsFalse() {
+        // Speech in the same call peaked at 0.045–0.095 RMS; a much quieter voice still counts.
+        var samples = [Float](repeating: 0, count: 160_000)
+        for i in 80_000..<81_600 { samples[i] = 0.02 * sin(Float(i) * 0.1) }
+        XCTAssertFalse(TranscriptionService.isSilent(samples, threshold: TranscriptionService.systemAudioSilenceThreshold))
+    }
+
+    func test_peakRMS_loudestWindow_isReturned() {
+        var samples = [Float](repeating: 0, count: 16_000)
+        for i in 3_200..<4_800 { samples[i] = 0.5 }
+        XCTAssertEqual(TranscriptionService.peakRMS(samples), 0.5, accuracy: 0.0001)
+    }
+
+    func test_isSilenceHallucination_knownPhraseInQuietChunk_returnsTrue() {
+        for text in ["Thank you.", "thank you", "you", "Thanks.", " Thank you. "] {
+            XCTAssertTrue(TranscriptionService.isSilenceHallucination(text, chunkPeakRMS: 0.005), text)
+        }
+    }
+
+    func test_isSilenceHallucination_knownPhraseInLoudChunk_returnsFalse() {
+        // Someone really said "Thank you."
+        XCTAssertFalse(TranscriptionService.isSilenceHallucination("Thank you.", chunkPeakRMS: 0.06))
+    }
+
+    func test_isSilenceHallucination_realSentenceInQuietChunk_returnsFalse() {
+        XCTAssertFalse(TranscriptionService.isSilenceHallucination("Thank you for the update on the launch.", chunkPeakRMS: 0.005))
+        XCTAssertFalse(TranscriptionService.isSilenceHallucination("Yeah.", chunkPeakRMS: 0.005))
+    }
+
     func test_startTranscription_singleStart_runsOneLoop() {
         let service = TranscriptionService()
         service.startTranscription(meetingId: "A", sources: [makeSource()])

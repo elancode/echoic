@@ -93,6 +93,8 @@
 - [x] **T74** · Zoom names: read the "Talking: <Name>" label (Speaker view, screen-share floating window) and name every remote speaker in 1:1 System Audio calls · **S** · blocked-by: T72
 - [x] **T75** · Post-process meetings in the background (serial `MeetingPostProcessor` queue) so a new recording can start as soon as the last one stops · **M**
 - [ ] **T76** · Route launch-time `PostProcessingService.resumeUnfinished` through `MeetingPostProcessor` so recovered and new meetings never diarize at the same time · **S** · blocked-by: T75
+- [x] **T77** · Stop Whisper inventing "Thank you." in silence: skip silent system-audio chunks (peak RMS < 0.003), drop lone stock phrases from quiet chunks, drop punctuation-only segments · **S**
+- [ ] **T78** · Offer to remove silence hallucinations already saved (runs of "Thank you." / "you" / "."; ~3,000 segments in the current library) · **S** · blocked-by: T77
 
 ---
 
@@ -152,3 +154,4 @@
 - [x] **T72** · Speaker names from Zoom Speaker view's active-speaker tile · completed 2026-12-08
 - [x] **T74** · Zoom "Talking:" label + 1:1 call naming · completed 2026-12-08
 - [x] **T75** · Background post-processing queue · completed 2026-12-08
+- [x] **T77** · Silence hallucination fix · completed 2026-12-09

@@ -171,11 +171,15 @@ final class MeetingCoordinator: ObservableObject {
                 // system permission prompt directly — no pre-check needed.
                 try micCaptureService.startCapture(meetingId: meeting.id)
                 enableMicrophone = true
-                transcriptionSources = [.init(ringBuffer: micCaptureService.micBuffer)]
+                transcriptionSources = [.init(ringBuffer: micCaptureService.micBuffer, silenceThreshold: Self.micSilenceThreshold)]
             } else {
                 // System audio mode: ScreenCaptureKit captures the other participants
                 try await audioCaptureService.startCapture(meetingId: meeting.id)
-                transcriptionSources = [.init(ringBuffer: audioCaptureService.ringBuffer)]
+                // Skip silence: Whisper invents "Thank you." for silent audio.
+                transcriptionSources = [.init(
+                    ringBuffer: audioCaptureService.ringBuffer,
+                    silenceThreshold: TranscriptionService.systemAudioSilenceThreshold
+                )]
 
                 // Your own voice never plays through system audio, so transcribe the
                 // mic as a separate "You" track. Non-fatal if the mic is unavailable.
