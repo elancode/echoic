@@ -13,7 +13,8 @@ struct MenuBarPopoverView: View {
                 RecordingPopover(
                     coordinator: coordinator,
                     onSettings: { open("settings") },
-                    onLiveTranscript: { open("live-transcript") }
+                    onLiveTranscript: { open("live-transcript") },
+                    onLibrary: { open("library") }
                 )
             } else {
                 ReadyPopover(
@@ -245,6 +246,7 @@ private struct RecordingPopover: View {
     @ObservedObject var coordinator: MeetingCoordinator
     let onSettings: () -> Void
     let onLiveTranscript: () -> Void
+    let onLibrary: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -267,9 +269,13 @@ private struct RecordingPopover: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 14)
             Rectangle().fill(Theme.darkDivider).frame(height: 1)
-            MenuRow(title: "Open live transcript", shortcut: "⌘T", onDark: true, action: onLiveTranscript)
-                .keyboardShortcut("t", modifiers: .command)
-                .padding(4)
+            VStack(spacing: 0) {
+                MenuRow(title: "Open live transcript", shortcut: "⌘T", onDark: true, action: onLiveTranscript)
+                    .keyboardShortcut("t", modifiers: .command)
+                MenuRow(title: "Open library", shortcut: "⌘L", onDark: true, action: onLibrary)
+                    .keyboardShortcut("l", modifiers: .command)
+            }
+            .padding(4)
         }
         .background(Theme.ink)
         .environment(\.colorScheme, .dark)
