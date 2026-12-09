@@ -37,4 +37,27 @@ final class MicrophoneCaptureServiceTests: XCTestCase {
 
         XCTAssertNil(MicrophoneCaptureService.tapFormat(hardware: empty, output: empty))
     }
+
+    func test_transcriptionSamples_muted_returnsSilenceOfSameLength() {
+        let samples: [Float] = [0.2, -0.3, 0.5]
+        XCTAssertEqual(MicrophoneCaptureService.transcriptionSamples(samples, isMuted: true), [0, 0, 0])
+    }
+
+    func test_transcriptionSamples_unmuted_returnsSamples() {
+        let samples: [Float] = [0.2, -0.3, 0.5]
+        XCTAssertEqual(MicrophoneCaptureService.transcriptionSamples(samples, isMuted: false), samples)
+    }
+
+    func test_isMuted_setAndRead_returnsLatestValue() {
+        let service = MicrophoneCaptureService()
+        XCTAssertFalse(service.isMuted)
+        service.isMuted = true
+        XCTAssertTrue(service.isMuted)
+    }
+
+    func test_shouldSilenceMic_zoomMuteStates_silencesOnlyWhenMuted() {
+        XCTAssertTrue(MicrophoneCaptureService.shouldSilence(zoomSelfUnmuted: false))
+        XCTAssertFalse(MicrophoneCaptureService.shouldSilence(zoomSelfUnmuted: true))
+        XCTAssertFalse(MicrophoneCaptureService.shouldSilence(zoomSelfUnmuted: nil), "No Zoom meeting: keep transcribing")
+    }
 }

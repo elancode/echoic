@@ -156,8 +156,15 @@ final class MeetingCoordinator: ObservableObject {
             currentMeeting = meeting
             state = .recording
 
-            // Names and mute state from Zoom, used to name speakers after the meeting.
-            zoomParticipantObserver.start(recordingStartedAtMs: meeting.startedAt)
+            // Names and mute state from Zoom, used to name speakers after the meeting. In System
+            // Audio mode the mic is the user's own track, so it's silenced while Zoom has them muted.
+            let muteSwitch = micCaptureService.muteSwitch
+            muteSwitch.isOn = false
+            let followsZoomMute = recordingMode == .systemAudio
+            zoomParticipantObserver.start(recordingStartedAtMs: meeting.startedAt) { selfUnmuted in
+                guard followsZoomMute else { return }
+                muteSwitch.isOn = MicrophoneCaptureService.shouldSilence(zoomSelfUnmuted: selfUnmuted)
+            }
 
             // Set up transcription store
             transcriptionStore = TranscriptionStore(databaseWriter: db)

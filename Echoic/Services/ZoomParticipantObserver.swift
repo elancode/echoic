@@ -26,13 +26,17 @@ final class ZoomParticipantObserver {
     }
 
     /// Starts polling Zoom. Offsets are measured from `recordingStartedAtMs` (Unix ms).
-    func start(recordingStartedAtMs: Int64) {
+    /// - Parameter onSelfMuteState: Called after every poll with the user's own Zoom mute state
+    ///   (true = unmuted), or nil when Zoom isn't in a meeting.
+    func start(recordingStartedAtMs: Int64, onSelfMuteState: (@Sendable (Bool?) -> Void)? = nil) {
         guard task == nil, Self.hasPermission else { return }
         task = Task.detached(priority: .utility) {
             var timeline = ParticipantTimeline()
             while !Task.isCancelled {
                 let offsetMs = Int64(Date().timeIntervalSince1970 * 1000) - recordingStartedAtMs
-                if let snapshot = Self.readSnapshot(offsetMs: offsetMs) {
+                let snapshot = Self.readSnapshot(offsetMs: offsetMs)
+                onSelfMuteState?(snapshot?.selfUnmuted)
+                if let snapshot {
                     timeline.append(snapshot)
                 }
                 try? await Task.sleep(nanoseconds: Self.pollIntervalNanoseconds)

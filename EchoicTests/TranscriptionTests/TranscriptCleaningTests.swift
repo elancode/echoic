@@ -11,7 +11,7 @@ final class TranscriptCleaningTests: XCTestCase {
     func testRemovesSilenceTags() {
         let input = "Some text <silence> more text"
         let cleaned = TranscriptionService.cleanTranscriptText(input)
-        XCTAssertEqual(cleaned, "Some text  more text")
+        XCTAssertEqual(cleaned, "Some text more text")
     }
 
     func testRemovesHallucinatedPhrases() {
@@ -46,5 +46,12 @@ final class TranscriptCleaningTests: XCTestCase {
 
     func test_cleanTranscriptText_shortWordWithPunctuation_isKept() {
         XCTAssertEqual(TranscriptionService.cleanTranscriptText("No."), "No.")
+    }
+
+    func test_cleanTranscriptText_soundAnnotations_areRemoved() {
+        XCTAssertEqual(TranscriptionService.cleanTranscriptText("*coughs*"), "")
+        XCTAssertEqual(TranscriptionService.cleanTranscriptText("[Music]"), "")
+        XCTAssertEqual(TranscriptionService.cleanTranscriptText("(laughs)"), "")
+        XCTAssertEqual(TranscriptionService.cleanTranscriptText("So *coughs* where were we?"), "So where were we?")
     }
 }

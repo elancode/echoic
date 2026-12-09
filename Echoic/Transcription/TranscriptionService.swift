@@ -406,6 +406,13 @@ final class TranscriptionService: @unchecked Sendable {
             with: "",
             options: .regularExpression
         )
+        // Remove sound annotations (e.g. *coughs*, [Music], (laughs))
+        cleaned = cleaned.replacingOccurrences(
+            of: "\\*[^*]+\\*|\\[[^\\]]+\\]|\\([^)]+\\)",
+            with: "",
+            options: .regularExpression
+        )
+        cleaned = cleaned.replacingOccurrences(of: " {2,}", with: " ", options: .regularExpression)
         // Remove common Whisper hallucinations
         let hallucinations = [
             "Thank you for watching.",

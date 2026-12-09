@@ -95,6 +95,7 @@
 - [ ] **T76** · Route launch-time `PostProcessingService.resumeUnfinished` through `MeetingPostProcessor` so recovered and new meetings never diarize at the same time · **S** · blocked-by: T75
 - [x] **T77** · Stop Whisper inventing "Thank you." in silence: skip silent system-audio chunks (peak RMS < 0.003), drop lone stock phrases from quiet chunks, drop punctuation-only segments · **S**
 - [ ] **T78** · Offer to remove silence hallucinations already saved (runs of "Thank you." / "you" / "."; ~3,000 segments in the current library) · **S** · blocked-by: T77
+- [x] **T79** · Don't transcribe the mic while the user is muted in Zoom (System Audio mode; mic buffer gets silence) and drop sound annotations like *coughs*, [Music], (laughs) · **S** · blocked-by: T70
 
 ---
 
@@ -155,3 +156,4 @@
 - [x] **T74** · Zoom "Talking:" label + 1:1 call naming · completed 2026-12-08
 - [x] **T75** · Background post-processing queue · completed 2026-12-08
 - [x] **T77** · Silence hallucination fix · completed 2026-12-09
+- [x] **T79** · Follow Zoom mute for the mic track; drop sound annotations · completed 2026-12-09
