@@ -86,6 +86,16 @@
 - [ ] **T67** · Live level meters in the popover and Settings > Audio (deferred: needs the mic/ScreenCaptureKit open while idle) · **S**
 - [ ] **T68** · Restyle Live Transcript window, Live Insights panel and Onboarding with the new tokens (not in the handover) · **S**
 - [ ] **T69** · Library: stack the sidebar above content below ~860pt (currently a min window width) · **S**
+- [x] **T70** · Name speakers from Zoom: read participant names + mute state from Zoom's meeting window (Accessibility API), match unmuted-while-talking against diarization, pass the participant list to the summary · **M** · blocked-by: T53
+- [ ] **T71** · Zoom names for meetings resumed after a crash: persist the participant timeline so `PostProcessingService` can use it · **S** · blocked-by: T70
+- [x] **T72** · Zoom names from Speaker view: the large tile names the active speaker (verified in Zoom 7.2.5); used before mute-state matching · **S** · blocked-by: T70
+- [ ] **T73** · Active-speaker signal outside Speaker view: check whether Zoom's Participants panel exposes who is talking · **S** · blocked-by: T72
+- [x] **T74** · Zoom names: read the "Talking: <Name>" label (Speaker view, screen-share floating window) and name every remote speaker in 1:1 System Audio calls · **S** · blocked-by: T72
+- [x] **T75** · Post-process meetings in the background (serial `MeetingPostProcessor` queue) so a new recording can start as soon as the last one stops · **M**
+- [ ] **T76** · Route launch-time `PostProcessingService.resumeUnfinished` through `MeetingPostProcessor` so recovered and new meetings never diarize at the same time · **S** · blocked-by: T75
+- [x] **T77** · Stop Whisper inventing "Thank you." in silence: skip silent system-audio chunks (peak RMS < 0.003), drop lone stock phrases from quiet chunks, drop punctuation-only segments · **S**
+- [ ] **T78** · Offer to remove silence hallucinations already saved (runs of "Thank you." / "you" / "."; ~3,000 segments in the current library) · **S** · blocked-by: T77
+- [x] **T79** · Don't transcribe the mic while the user is muted in Zoom (System Audio mode; mic buffer gets silence) and drop sound annotations like *coughs*, [Music], (laughs) · **S** · blocked-by: T70
 
 ---
 
@@ -141,3 +151,9 @@
 - [x] **T61** · Fix crash on Start Recording: mic tap installed with stale format after headset rate change raised an uncatchable ObjC exception; fresh AVAudioEngine per session + format validation · completed 2026-11-24
 - [x] **T62** · Make TranscriptionService thread-safe (lock-protected state, per-run loop IDs, no unload mid-inference) · completed 2026-11-24
 - [x] **T65** · "Ink and signal" redesign: design system, Library, popover, Settings > Audio (per echoic-design-handover.md) · completed 2026-11-25
+- [x] **T70** · Speaker names from Zoom participants (Accessibility, mute-state matching) · completed 2026-12-08
+- [x] **T72** · Speaker names from Zoom Speaker view's active-speaker tile · completed 2026-12-08
+- [x] **T74** · Zoom "Talking:" label + 1:1 call naming · completed 2026-12-08
+- [x] **T75** · Background post-processing queue · completed 2026-12-08
+- [x] **T77** · Silence hallucination fix · completed 2026-12-09
+- [x] **T79** · Follow Zoom mute for the mic track; drop sound annotations · completed 2026-12-09

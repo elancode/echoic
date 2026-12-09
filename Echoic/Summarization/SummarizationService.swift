@@ -13,7 +13,8 @@ final class SummarizationService {
     }
 
     /// Summarizes a meeting and stores the result.
-    func summarize(meetingId: String) async throws {
+    /// - Parameter participants: Names shown in the call app during the meeting, if known.
+    func summarize(meetingId: String, participants: [String] = []) async throws {
         // Fetch transcript segments
         let segments = try await databaseWriter.read { db in
             try TranscriptSegment
@@ -30,9 +31,9 @@ final class SummarizationService {
         let totalDuration = (segments.last?.endMs ?? 0) - (segments.first?.startMs ?? 0)
 
         if MeetingChunker.needsChunking(durationMs: totalDuration) {
-            response = try await summarizeLongMeeting(segments: segments)
+            response = try await summarizeLongMeeting(segments: segments, participants: participants)
         } else {
-            response = try await summarizeChunk(segments: segments)
+            response = try await summarizeChunk(segments: segments, participants: participants)
         }
 
         // Store in database
@@ -52,8 +53,8 @@ final class SummarizationService {
 
     // MARK: - Private
 
-    private func summarizeChunk(segments: [TranscriptSegment]) async throws -> SummaryResponse {
-        let transcript = SummaryPromptTemplate.formatTranscript(segments)
+    private func summarizeChunk(segments: [TranscriptSegment], participants: [String]) async throws -> SummaryResponse {
+        let transcript = SummaryPromptTemplate.formatTranscript(segments, participants: participants)
 
         return try await RetryHandler.withRetry {
             try await client.summarize(
@@ -63,12 +64,12 @@ final class SummarizationService {
         }
     }
 
-    private func summarizeLongMeeting(segments: [TranscriptSegment]) async throws -> SummaryResponse {
+    private func summarizeLongMeeting(segments: [TranscriptSegment], participants: [String]) async throws -> SummaryResponse {
         let chunks = MeetingChunker.chunk(segments)
         var chunkSummaries: [SummaryResponse] = []
 
         for chunk in chunks {
-            let summary = try await summarizeChunk(segments: chunk)
+            let summary = try await summarizeChunk(segments: chunk, participants: participants)
             chunkSummaries.append(summary)
         }
 

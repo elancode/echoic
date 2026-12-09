@@ -6,6 +6,17 @@ private let micLogger = Logger(subsystem: "com.echoic.app", category: "MicCaptur
 
 /// Captures microphone audio via AVAudioEngine on a separate channel.
 /// Used for local speaker identification ("You" label) and as primary input for in-person meetings.
+/// A thread-safe on/off switch for silencing the mic in the transcription buffer.
+final class MicMuteSwitch: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value = false
+
+    var isOn: Bool {
+        get { lock.lock(); defer { lock.unlock() }; return value }
+        set { lock.lock(); value = newValue; lock.unlock() }
+    }
+}
+
 final class MicrophoneCaptureService {
     /// Recreated for every capture session. A long-lived engine caches the input
     /// format from when it was first used, which goes stale when the device
@@ -22,6 +33,26 @@ final class MicrophoneCaptureService {
 
     /// Callback invoked with mic audio samples.
     var onAudioSamples: (([Float]) -> Void)?
+
+    /// Silences the mic for transcription, e.g. while the user is muted in Zoom.
+    let muteSwitch = MicMuteSwitch()
+
+    /// While true, the transcription buffer gets silence instead of mic audio, so nothing the
+    /// user says while muted in the call is transcribed. The timeline keeps advancing.
+    var isMuted: Bool {
+        get { muteSwitch.isOn }
+        set { muteSwitch.isOn = newValue }
+    }
+
+    /// Mic samples to transcribe: silence of the same length while muted.
+    static func transcriptionSamples(_ samples: [Float], isMuted: Bool) -> [Float] {
+        isMuted ? [Float](repeating: 0, count: samples.count) : samples
+    }
+
+    /// Whether to silence the mic given the call app's mute state. Unknown (no call) means keep listening.
+    static func shouldSilence(zoomSelfUnmuted: Bool?) -> Bool {
+        zoomSelfUnmuted == false
+    }
 
     init(ringBuffer: RingBuffer? = nil) {
         self.ringBuffer = ringBuffer ?? RingBuffer(durationSeconds: 30, sourceSampleRate: 48000, targetSampleRate: 16000)
@@ -150,7 +181,7 @@ final class MicrophoneCaptureService {
                 micLogger.notice("Mic tap #\(tapCallCount): \(frameCount) frames, RMS=\(rms), peak=\(peak)")
             }
 
-            self.ringBuffer.writeDownsampled(resampler.resample(buffer))
+            self.ringBuffer.writeDownsampled(Self.transcriptionSamples(resampler.resample(buffer), isMuted: self.isMuted))
             try? self.encoder?.encode(samples: samples)
             self.onAudioSamples?(samples)
         }

@@ -115,7 +115,7 @@ private struct LiveHeader: View {
         case .processing:
             HStack(spacing: 8) {
                 LiveDot(size: 8, pulses: true)
-                Text("Summarizing the meeting…").font(.display(16)).foregroundColor(Theme.ink)
+                Text("Saving the recording…").font(.display(16)).foregroundColor(Theme.ink)
             }
         case .idle, .error:
             Text("No meeting in progress").font(.display(16)).foregroundColor(Theme.textMuted)

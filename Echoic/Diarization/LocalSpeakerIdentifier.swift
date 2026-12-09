@@ -10,12 +10,12 @@ import WhisperKit
 final class LocalSpeakerIdentifier {
     /// Compares mic audio embeddings against diarization speaker clusters
     /// to identify which speaker is the local user.
+    /// - Parameter micSamples: 16 kHz mono microphone audio of the local user.
     func identify(
-        micBuffer: RingBuffer,
+        micSamples: [Float],
         speakerSegments: [DiarizationService.DiarizationSegment],
         audioURL: URL
     ) async throws -> String? {
-        let micSamples = micBuffer.peek()
         guard micSamples.count >= 16000 else { return nil } // Need at least 1 second
 
         // Extract embedding from mic audio

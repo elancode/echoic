@@ -13,7 +13,8 @@ struct MenuBarPopoverView: View {
                 RecordingPopover(
                     coordinator: coordinator,
                     onSettings: { open("settings") },
-                    onLiveTranscript: { open("live-transcript") }
+                    onLiveTranscript: { open("live-transcript") },
+                    onLibrary: { open("library") }
                 )
             } else {
                 ReadyPopover(
@@ -128,15 +129,18 @@ private struct ReadyPopover: View {
 
     private var statusText: String {
         switch coordinator.state {
-        case .processing: return "Summarizing"
+        case .processing: return "Saving"
         case .error: return "Needs attention"
-        default: return "Ready"
+        default: return coordinator.backgroundMeetingIds.isEmpty ? "Ready" : "Summarizing"
         }
     }
 
     private var startCaption: String {
-        if coordinator.state == .processing { return "Summarizing the last meeting. You can record again when it's done." }
+        if coordinator.state == .processing { return "Saving the recording…" }
         if !meetingAudio && !microphone { return "Choose at least one source to start recording." }
+        if !coordinator.backgroundMeetingIds.isEmpty {
+            return "Summarizing the last meeting in the background. You can record a new one now."
+        }
         return "Audio stays on this Mac. Only the transcript text is sent for the summary."
     }
 }
@@ -242,6 +246,7 @@ private struct RecordingPopover: View {
     @ObservedObject var coordinator: MeetingCoordinator
     let onSettings: () -> Void
     let onLiveTranscript: () -> Void
+    let onLibrary: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -264,9 +269,13 @@ private struct RecordingPopover: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 14)
             Rectangle().fill(Theme.darkDivider).frame(height: 1)
-            MenuRow(title: "Open live transcript", shortcut: "⌘T", onDark: true, action: onLiveTranscript)
-                .keyboardShortcut("t", modifiers: .command)
-                .padding(4)
+            VStack(spacing: 0) {
+                MenuRow(title: "Open live transcript", shortcut: "⌘T", onDark: true, action: onLiveTranscript)
+                    .keyboardShortcut("t", modifiers: .command)
+                MenuRow(title: "Open library", shortcut: "⌘L", onDark: true, action: onLibrary)
+                    .keyboardShortcut("l", modifiers: .command)
+            }
+            .padding(4)
         }
         .background(Theme.ink)
         .environment(\.colorScheme, .dark)

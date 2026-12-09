@@ -268,8 +268,8 @@ final class TranscriptionService: @unchecked Sendable {
         onSegment: ((TranscriptSegment) -> Void)?
     ) async {
         // Log audio level to diagnose silence/hallucination issues
-        let rms = sqrt(samples.map { $0 * $0 }.reduce(0, +) / Float(samples.count))
-        logger.notice("Chunk \(chunkStartMs)ms [\(speakerId ?? "system")]: \(samples.count) samples, RMS=\(rms)")
+        let peakRMS = Self.peakRMS(samples)
+        logger.notice("Chunk \(chunkStartMs)ms [\(speakerId ?? "system")]: \(samples.count) samples, peak RMS=\(peakRMS)")
 
         // Transcribe the chunk with word timestamps for diarization alignment
         let decodeOptions = DecodingOptions(
@@ -291,7 +291,8 @@ final class TranscriptionService: @unchecked Sendable {
                     logger.notice("Segment: noSpeechProb=\(wkSegment.noSpeechProb) text=\"\(wkSegment.text)\"")
 
                     let cleanedText = Self.cleanTranscriptText(wkSegment.text)
-                    guard !cleanedText.isEmpty else { continue }
+                    guard !cleanedText.isEmpty,
+                          !Self.isSilenceHallucination(cleanedText, chunkPeakRMS: peakRMS) else { continue }
 
                     let segment = TranscriptSegment(
                         meetingId: meetingId,
@@ -309,9 +310,27 @@ final class TranscriptionService: @unchecked Sendable {
         }
     }
 
+    /// System audio chunks quieter than this are skipped. Silent stretches of a real Zoom call
+    /// peaked at 0.0001–0.001 RMS and speech at 0.045–0.095, so this sits well between them.
+    static let systemAudioSilenceThreshold: Float = 0.003
+
+    /// Chunks peaking below this are quiet enough that a lone stock phrase is likely invented.
+    static let hallucinationMaxPeakRMS: Float = 0.02
+
+    /// What Whisper tends to "hear" in silence, lowercased without punctuation.
+    private static let silenceHallucinations: Set<String> = [
+        "you", "thank you", "thanks", "thank you so much", "thank you very much", "bye",
+    ]
+
     /// Returns true if no 100ms window (at 16 kHz) reaches the RMS threshold.
     static func isSilent(_ samples: [Float], threshold: Float) -> Bool {
+        peakRMS(samples) < threshold
+    }
+
+    /// RMS of the loudest 100ms window (at 16 kHz); 0 for no samples.
+    static func peakRMS(_ samples: [Float]) -> Float {
         let windowSize = 1600
+        var peak: Float = 0
         var start = 0
         while start < samples.count {
             let end = min(start + windowSize, samples.count)
@@ -319,12 +338,20 @@ final class TranscriptionService: @unchecked Sendable {
             for i in start..<end {
                 sumSquares += samples[i] * samples[i]
             }
-            if sqrt(sumSquares / Float(end - start)) >= threshold {
-                return false
-            }
+            peak = max(peak, sqrt(sumSquares / Float(end - start)))
             start = end
         }
-        return true
+        return peak
+    }
+
+    /// True when a segment is only a stock phrase Whisper invents for silence ("Thank you.", "you")
+    /// and the chunk it came from was too quiet for it to be real speech.
+    static func isSilenceHallucination(_ text: String, chunkPeakRMS: Float) -> Bool {
+        guard chunkPeakRMS < hallucinationMaxPeakRMS else { return false }
+        let normalized = text.lowercased()
+            .components(separatedBy: CharacterSet.letters.union(.whitespaces).inverted).joined()
+            .split(separator: " ").joined(separator: " ")
+        return silenceHallucinations.contains(normalized)
     }
 
     /// Transcribes a complete audio file (used for Intel batch mode).
@@ -379,6 +406,13 @@ final class TranscriptionService: @unchecked Sendable {
             with: "",
             options: .regularExpression
         )
+        // Remove sound annotations (e.g. *coughs*, [Music], (laughs))
+        cleaned = cleaned.replacingOccurrences(
+            of: "\\*[^*]+\\*|\\[[^\\]]+\\]|\\([^)]+\\)",
+            with: "",
+            options: .regularExpression
+        )
+        cleaned = cleaned.replacingOccurrences(of: " {2,}", with: " ", options: .regularExpression)
         // Remove common Whisper hallucinations
         let hallucinations = [
             "Thank you for watching.",
@@ -392,6 +426,8 @@ final class TranscriptionService: @unchecked Sendable {
             cleaned = cleaned.replacingOccurrences(of: phrase, with: "")
         }
         cleaned = cleaned.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Punctuation alone (".", "...") carries nothing.
+        guard cleaned.rangeOfCharacter(from: .alphanumerics) != nil else { return "" }
         return cleaned
     }
 }
