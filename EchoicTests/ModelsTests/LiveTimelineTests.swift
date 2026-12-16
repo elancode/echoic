@@ -78,6 +78,19 @@ final class LiveTimelineTests: XCTestCase {
 
     // MARK: - Following live
 
+    func test_isFollowing_newTextPushedBottomDown_keepsFollowing() {
+        // New segments grew the transcript before the auto-scroll ran; that isn't the user scrolling away.
+        XCTAssertTrue(LiveTimeline.isFollowing(
+            current: true, distanceFromBottom: 400, secondsSinceAutoScroll: 30, contentGrewSinceAutoScroll: true
+        ))
+    }
+
+    func test_isFollowing_newTextWhileReadingEarlierText_staysPaused() {
+        XCTAssertFalse(LiveTimeline.isFollowing(
+            current: false, distanceFromBottom: 400, secondsSinceAutoScroll: 30, contentGrewSinceAutoScroll: true
+        ))
+    }
+
     func test_follow_userScrolledUp_pauses() {
         XCTAssertFalse(LiveTimeline.isFollowing(current: true, distanceFromBottom: 200, secondsSinceAutoScroll: 2))
     }
