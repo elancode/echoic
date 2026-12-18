@@ -47,12 +47,20 @@ enum SummaryPromptTemplate {
         - speaker_names maps transcript speaker labels to people's names. Include a label only when the \
         transcript makes the name clear (introductions, being addressed by name, self-reference). \
         Omit labels you can't name confidently; never guess. Omit "You". Use {} if none are known.
+        - The transcript may start with a list of call participants taken from the call app. Those are \
+        the people in the call (not all of them speak). Use their exact spelling for names, but still map a \
+        label only when the transcript shows who that speaker is.
         - Timestamps should be in milliseconds.
         """
 
     /// Formats transcript segments into the user message for the API.
-    static func formatTranscript(_ segments: [TranscriptSegment]) -> String {
+    /// - Parameter participants: Names shown in the call app, if known.
+    static func formatTranscript(_ segments: [TranscriptSegment], participants: [String] = []) -> String {
         var lines: [String] = []
+        if !participants.isEmpty {
+            lines.append("Call participants (from the call app): \(participants.joined(separator: ", "))")
+            lines.append("")
+        }
         lines.append("Meeting Transcript:")
         lines.append("---")
 

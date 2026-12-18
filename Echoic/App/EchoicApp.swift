@@ -94,6 +94,9 @@ struct EchoicApp: App {
             Task {
                 await PostProcessingService.resumeUnfinished(databaseWriter: db)
             }
+
+            // Mirror summaries into the Markdown folder, if the user turned it on
+            SummaryExportService.startShared(databaseWriter: db)
         }
     }
 

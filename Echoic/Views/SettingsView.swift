@@ -149,9 +149,85 @@ struct GeneralSettingsTab: View {
                     .buttonStyle(InkButtonStyle(kind: .secondary))
                 }
             }
+            if let exportService = SummaryExportService.shared {
+                SummaryFolderSection(service: exportService)
+            }
             Text("Echoic \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?"))")
                 .font(.mono(11))
                 .foregroundColor(Theme.textMuted)
+        }
+    }
+}
+
+/// Settings > General > Summaries folder: one Markdown file per meeting, kept in
+/// sync for Claude Code and other tools that read files.
+private struct SummaryFolderSection: View {
+    @ObservedObject var service: SummaryExportService
+    @State private var isEnabled: Bool
+    @State private var folderPath: String
+
+    init(service: SummaryExportService) {
+        self.service = service
+        _isEnabled = State(initialValue: service.isEnabled)
+        _folderPath = State(initialValue: service.folderURL.path)
+    }
+
+    var body: some View {
+        SettingsSection(title: "Summaries folder") {
+            Toggle(isOn: Binding(get: { isEnabled }, set: { isEnabled = $0; service.setEnabled($0) })) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Save summaries as Markdown files")
+                    Caption("One .md file per meeting, for Claude Code and other tools. Files update when a summary changes and are deleted with the meeting.")
+                }
+            }
+            HStack(spacing: 8) {
+                Text((folderPath as NSString).abbreviatingWithTildeInPath)
+                    .font(.mono(12))
+                    .foregroundColor(Theme.textSecondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .textSelection(.enabled)
+                    .accessibilityLabel("Summaries folder: \(folderPath)")
+                Spacer(minLength: 12)
+                Button("Choose…", action: chooseFolder)
+                    .buttonStyle(InkButtonStyle(kind: .secondary))
+                Button("Show in Finder") { NSWorkspace.shared.open(service.folderURL) }
+                    .buttonStyle(InkButtonStyle(kind: .secondary))
+                    .disabled(service.status == .folderMissing)
+            }
+            .disabled(!isEnabled)
+            if let (text, isGood) = statusLine {
+                StatusText(text: text, isGood: isGood)
+            }
+        }
+    }
+
+    private var statusLine: (String, Bool)? {
+        switch service.status {
+        case .off:
+            return nil
+        case .upToDate(let count):
+            return ("Up to date · \(count) \(count == 1 ? "file" : "files")", true)
+        case .folderMissing:
+            return ("Folder not found. Reconnect the drive or choose another folder.", false)
+        case .failed(let message):
+            return ("Couldn't save summaries: \(message)", false)
+        }
+    }
+
+    private func chooseFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.prompt = "Use Folder"
+        panel.message = "Choose where Echoic saves meeting summaries as Markdown files."
+        panel.directoryURL = service.folderURL.deletingLastPathComponent()
+        panel.begin { result in
+            guard result == .OK, let url = panel.url else { return }
+            service.setFolder(url)
+            folderPath = service.folderURL.path
         }
     }
 }
@@ -402,6 +478,7 @@ struct AudioSettingsTab: View {
     @State private var selectedDevice: AudioDeviceID?
     @State private var screenCaptureGranted = false
     @State private var microphoneStatus = AVCaptureDevice.authorizationStatus(for: .audio)
+    @State private var accessibilityGranted = ZoomParticipantObserver.hasPermission
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -418,6 +495,16 @@ struct AudioSettingsTab: View {
                     status: PermissionRow.Status(microphoneStatus),
                     explanation: nil,
                     settingsPane: "Privacy_Microphone"
+                )
+                Rectangle().fill(Theme.hairline).frame(height: 1)
+                PermissionRow(
+                    title: "Zoom participant names",
+                    status: accessibilityGranted ? .granted : .optionalOff,
+                    explanation: accessibilityGranted ? nil
+                        : "Optional. macOS lists this under Accessibility. Echoic reads only the names and mute "
+                        + "status in Zoom's meeting window, to put names on speakers.",
+                    settingsPane: "Privacy_Accessibility",
+                    onOpen: ZoomParticipantObserver.requestPermission
                 )
             }
             SettingsSection(title: "Your voice") {
@@ -456,13 +543,14 @@ struct AudioSettingsTab: View {
         // so a false result is shown as "not confirmed" rather than "denied".
         screenCaptureGranted = CGPreflightScreenCaptureAccess()
         microphoneStatus = AVCaptureDevice.authorizationStatus(for: .audio)
+        accessibilityGranted = ZoomParticipantObserver.hasPermission
     }
 }
 
 /// A permission with its current state and a way to change it.
 private struct PermissionRow: View {
     enum Status {
-        case granted, denied, notAsked, unconfirmed
+        case granted, denied, notAsked, unconfirmed, optionalOff
 
         init(_ status: AVAuthorizationStatus) {
             switch status {
@@ -478,6 +566,7 @@ private struct PermissionRow: View {
             case .denied: return "Not allowed"
             case .notAsked: return "Asked on first recording"
             case .unconfirmed: return "Not confirmed"
+            case .optionalOff: return "Off"
             }
         }
     }
@@ -486,6 +575,8 @@ private struct PermissionRow: View {
     let status: Status
     let explanation: String?
     let settingsPane: String
+    /// Runs before System Settings opens, e.g. to add Echoic to the permission's list.
+    var onOpen: (() -> Void)?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -497,6 +588,7 @@ private struct PermissionRow: View {
             if let explanation { Caption(explanation) }
             if status != .granted || explanation != nil {
                 Button("Open System Settings") {
+                    onOpen?()
                     if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(settingsPane)") {
                         NSWorkspace.shared.open(url)
                     }

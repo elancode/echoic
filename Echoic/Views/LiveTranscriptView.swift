@@ -115,7 +115,7 @@ private struct LiveHeader: View {
         case .processing:
             HStack(spacing: 8) {
                 LiveDot(size: 8, pulses: true)
-                Text("Summarizing the meeting…").font(.display(16)).foregroundColor(Theme.ink)
+                Text("Saving the recording…").font(.display(16)).foregroundColor(Theme.ink)
             }
         case .idle, .error:
             Text("No meeting in progress").font(.display(16)).foregroundColor(Theme.textMuted)
@@ -154,6 +154,8 @@ private struct LiveTranscriptColumn: View {
     let sources: String
 
     @State private var isFollowing = true
+    /// Segment count at the last auto-scroll; more segments than this means the text grew.
+    @State private var autoScrolledSegmentCount = 0
     @State private var lastAutoScroll = Date.distantPast
     @State private var viewportHeight: CGFloat = 0
     @State private var contentBottom: CGFloat = 0
@@ -221,15 +223,22 @@ private struct LiveTranscriptColumn: View {
 
     private func updateFollowing() {
         guard viewportHeight > 0 else { return }
+        let wasFollowing = isFollowing
+        defer {
+            // Scrolled back down to resume: text already shown no longer counts as new.
+            if isFollowing && !wasFollowing { autoScrolledSegmentCount = segments.count }
+        }
         isFollowing = LiveTimeline.isFollowing(
             current: isFollowing,
             distanceFromBottom: contentBottom - viewportHeight,
-            secondsSinceAutoScroll: Date().timeIntervalSince(lastAutoScroll)
+            secondsSinceAutoScroll: Date().timeIntervalSince(lastAutoScroll),
+            contentGrewSinceAutoScroll: segments.count > autoScrolledSegmentCount
         )
     }
 
     private func scrollToBottom(_ proxy: ScrollViewProxy, animated: Bool) {
         lastAutoScroll = Date()
+        autoScrolledSegmentCount = segments.count
         if animated {
             withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(Self.bottomId, anchor: .bottom) }
         } else {

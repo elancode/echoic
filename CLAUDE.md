@@ -65,6 +65,14 @@ xcodebuild -scheme Echoic -configuration Release archive -archivePath build/Echo
 xcodebuild test -scheme Echoic -only-testing EchoicTests/StorageTests/testInsertMeeting
 ```
 
+## Running the App
+
+There is exactly one copy of Echoic to run: **`/Applications/Echoic.app`**. Spotlight, the Dock and Launchpad open that one.
+
+- To try local changes, run `scripts/install-local.sh`. It builds the working tree (Release), stamps the version from `git describe` (e.g. `0.1.16-3-gabc1234`), refuses while a recording is in progress, moves the old app to the Trash, installs, and launches.
+- Never launch an app from DerivedData or `build/` directly, and never leave sanitizer or experiment builds behind. Delete them when done.
+- Releases: push a `v*` tag; `.github/workflows/release.yml` publishes a notarized DMG. Install a published release by replacing `/Applications/Echoic.app` with the app from the DMG.
+
 ## Code Style
 
 - **Swift 5.9+**, target macOS 13 (Ventura)

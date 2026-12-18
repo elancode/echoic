@@ -16,6 +16,28 @@ final class SummarizationTests: XCTestCase {
         XCTAssertTrue(formatted.contains("[01:01:01] speaker_1: Let's wrap up"))
     }
 
+    func test_formatTranscript_withCallParticipants_listsNamesBeforeTranscript() {
+        let segments = [
+            TranscriptSegment(meetingId: "m1", startMs: 0, endMs: 5000, speakerId: "speaker_1", text: "Hello", confidence: 0.9)
+        ]
+
+        let formatted = SummaryPromptTemplate.formatTranscript(segments, participants: ["Ana Ruiz", "Ben Okafor"])
+
+        let header = "Call participants (from the call app): Ana Ruiz, Ben Okafor"
+        XCTAssertTrue(formatted.contains(header))
+        XCTAssertLessThan(
+            formatted.range(of: header)?.lowerBound ?? formatted.endIndex,
+            formatted.range(of: "speaker_1: Hello")?.lowerBound ?? formatted.startIndex
+        )
+    }
+
+    func test_formatTranscript_withoutCallParticipants_omitsParticipantLine() {
+        let segments = [
+            TranscriptSegment(meetingId: "m1", startMs: 0, endMs: 5000, speakerId: "speaker_1", text: "Hello", confidence: 0.9)
+        ]
+        XCTAssertFalse(SummaryPromptTemplate.formatTranscript(segments).contains("Call participants"))
+    }
+
     func testSummaryResponseParsing() throws {
         let json = """
         {

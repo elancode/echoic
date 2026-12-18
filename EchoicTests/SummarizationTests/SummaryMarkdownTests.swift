@@ -60,6 +60,17 @@ final class SummaryMarkdownTests: XCTestCase {
         XCTAssertFalse(markdown.contains("## Topics"))
     }
 
+    func test_render_completedActionItem_isChecked() throws {
+        let response = try decode("""
+        {"title": "T", "executive_summary": "S", "decisions": [],
+         "action_items": [{"task": "Done thing"}, {"task": "Open thing"}]}
+        """)
+
+        let markdown = SummaryMarkdown.render(response, title: "T", labels: [:], completedActionItems: ["Done thing"])
+
+        XCTAssertTrue(markdown.contains("- [x] Done thing\n- [ ] Open thing"))
+    }
+
     func test_formatTimestamp_hoursMinutesSeconds_isBracketed() {
         XCTAssertEqual(Date.formatTimestamp(ms: 754_000), "[00:12:34]")
         XCTAssertEqual(Date.formatTimestamp(ms: 3_723_000), "[01:02:03]")

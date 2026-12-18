@@ -84,8 +84,16 @@ enum LiveTimeline {
     }
 
     /// Whether the transcript should keep following new text, given where the user is.
-    static func isFollowing(current: Bool, distanceFromBottom: CGFloat, secondsSinceAutoScroll: TimeInterval) -> Bool {
+    /// - Parameter contentGrewSinceAutoScroll: New text arrived since the last auto-scroll. The bottom then
+    ///   moves away because the text grew, not because the user scrolled, so following continues.
+    static func isFollowing(
+        current: Bool,
+        distanceFromBottom: CGFloat,
+        secondsSinceAutoScroll: TimeInterval,
+        contentGrewSinceAutoScroll: Bool = false
+    ) -> Bool {
         if distanceFromBottom <= bottomTolerance { return true }
+        if current, contentGrewSinceAutoScroll { return true }
         if current, secondsSinceAutoScroll < autoScrollGrace { return true }
         return false
     }
