@@ -3,7 +3,12 @@ import Foundation
 /// Renders a summary as Markdown, for "Copy summary" and "Export".
 /// Section order matches the Library summary view.
 enum SummaryMarkdown {
-    static func render(_ response: SummaryResponse, title: String, labels: [String: String]) -> String {
+    static func render(
+        _ response: SummaryResponse,
+        title: String,
+        labels: [String: String],
+        completedActionItems: Set<String> = []
+    ) -> String {
         var sections: [String] = ["# \(title)"]
 
         if let type = response.meetingType { sections.append("_\(type)_") }
@@ -23,7 +28,8 @@ enum SummaryMarkdown {
             let lines = response.actionItems.map { item -> String in
                 let details = [SpeakerNaming.resolve(item.owner, labels: labels), item.due.map { "due \($0)" }]
                     .compactMap { $0 }
-                return "- [ ] \(item.task)" + (details.isEmpty ? "" : " — " + details.joined(separator: ", "))
+                let box = completedActionItems.contains(item.task) ? "[x]" : "[ ]"
+                return "- \(box) \(item.task)" + (details.isEmpty ? "" : " — " + details.joined(separator: ", "))
             }
             sections.append("## Action items\n" + lines.joined(separator: "\n"))
         }

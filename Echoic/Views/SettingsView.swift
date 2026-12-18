@@ -149,9 +149,85 @@ struct GeneralSettingsTab: View {
                     .buttonStyle(InkButtonStyle(kind: .secondary))
                 }
             }
+            if let exportService = SummaryExportService.shared {
+                SummaryFolderSection(service: exportService)
+            }
             Text("Echoic \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?"))")
                 .font(.mono(11))
                 .foregroundColor(Theme.textMuted)
+        }
+    }
+}
+
+/// Settings > General > Summaries folder: one Markdown file per meeting, kept in
+/// sync for Claude Code and other tools that read files.
+private struct SummaryFolderSection: View {
+    @ObservedObject var service: SummaryExportService
+    @State private var isEnabled: Bool
+    @State private var folderPath: String
+
+    init(service: SummaryExportService) {
+        self.service = service
+        _isEnabled = State(initialValue: service.isEnabled)
+        _folderPath = State(initialValue: service.folderURL.path)
+    }
+
+    var body: some View {
+        SettingsSection(title: "Summaries folder") {
+            Toggle(isOn: Binding(get: { isEnabled }, set: { isEnabled = $0; service.setEnabled($0) })) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Save summaries as Markdown files")
+                    Caption("One .md file per meeting, for Claude Code and other tools. Files update when a summary changes and are deleted with the meeting.")
+                }
+            }
+            HStack(spacing: 8) {
+                Text((folderPath as NSString).abbreviatingWithTildeInPath)
+                    .font(.mono(12))
+                    .foregroundColor(Theme.textSecondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .textSelection(.enabled)
+                    .accessibilityLabel("Summaries folder: \(folderPath)")
+                Spacer(minLength: 12)
+                Button("Choose…", action: chooseFolder)
+                    .buttonStyle(InkButtonStyle(kind: .secondary))
+                Button("Show in Finder") { NSWorkspace.shared.open(service.folderURL) }
+                    .buttonStyle(InkButtonStyle(kind: .secondary))
+                    .disabled(service.status == .folderMissing)
+            }
+            .disabled(!isEnabled)
+            if let (text, isGood) = statusLine {
+                StatusText(text: text, isGood: isGood)
+            }
+        }
+    }
+
+    private var statusLine: (String, Bool)? {
+        switch service.status {
+        case .off:
+            return nil
+        case .upToDate(let count):
+            return ("Up to date · \(count) \(count == 1 ? "file" : "files")", true)
+        case .folderMissing:
+            return ("Folder not found. Reconnect the drive or choose another folder.", false)
+        case .failed(let message):
+            return ("Couldn't save summaries: \(message)", false)
+        }
+    }
+
+    private func chooseFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.prompt = "Use Folder"
+        panel.message = "Choose where Echoic saves meeting summaries as Markdown files."
+        panel.directoryURL = service.folderURL.deletingLastPathComponent()
+        panel.begin { result in
+            guard result == .OK, let url = panel.url else { return }
+            service.setFolder(url)
+            folderPath = service.folderURL.path
         }
     }
 }

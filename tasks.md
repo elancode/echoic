@@ -96,6 +96,8 @@
 - [x] **T77** · Stop Whisper inventing "Thank you." in silence: skip silent system-audio chunks (peak RMS < 0.003), drop lone stock phrases from quiet chunks, drop punctuation-only segments · **S**
 - [ ] **T78** · Offer to remove silence hallucinations already saved (runs of "Thank you." / "you" / "."; ~3,000 segments in the current library) · **S** · blocked-by: T77
 - [x] **T79** · Don't transcribe the mic while the user is muted in Zoom (System Audio mode; mic buffer gets silence) and drop sound annotations like *coughs*, [Music], (laughs) · **S** · blocked-by: T70
+- [x] **T80** · Summary export core: `SummaryExporter` mirrors summaries into a folder as Markdown (`YYYY/YYYY-MM/YYYY-MM-DD Title – <ULID suffix>.md`, YAML frontmatter with `echoic_id`, atomic writes, skip unchanged files, rename on title change, delete when the meeting is gone, never touch files without `echoic_id`) · **S**
+- [x] **T81** · Summary export wiring: Settings toggle + folder picker (off by default), observe `meeting`/`summary`/`meetingSpeaker`/`actionItemStatus` changes and sync (debounced), full sync on launch and when enabled · **S** · blocked-by: T80
 
 ---
 
@@ -157,3 +159,5 @@
 - [x] **T75** · Background post-processing queue · completed 2026-12-08
 - [x] **T77** · Silence hallucination fix · completed 2026-12-09
 - [x] **T79** · Follow Zoom mute for the mic track; drop sound annotations · completed 2026-12-09
+- [x] **T80** · Summary export core (`SummaryExporter`: folder mirror, frontmatter, atomic writes, ticked action items) · completed 2026-12-18
+- [x] **T81** · Summary export wiring (`SummaryExportService`: Settings toggle + folder picker, debounced GRDB observation, launch sync, missing-folder status) · completed 2026-12-18
